@@ -1,0 +1,11 @@
+{
+  "all": true,
+  "src": ["src"],
+  "include": ["src/**/*.js"],
+  "exclude": ["src/server.js", "src/worker/run.js", "src/config.js"],
+  "reporter": ["text", "html", "json-summary"],
+  "reports-dir": "coverage",
+  "check-coverage": true,
+  "statements": 70,
+  "branches": 60
+}
