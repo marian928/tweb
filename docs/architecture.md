@@ -184,6 +184,7 @@ Rationale and rejected alternatives: `adr/0001-async-import-jobs.md`.
 | SQL | Parameterised replacements everywhere; dynamic fragments only from fixed whitelists. |
 | Output | Error responses carry stable codes and messages only; unexpected errors are logged by name/message and answered with `internal_error`. CSV export prefixes cells starting with `= + - @` to prevent formula injection. Headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Powered-By` disabled. |
 | Secrets | No secrets in the repository; `.env.example` documents variables. Demo users are created only when `SEED_PASSWORD` is provided. |
+| Dependencies | `npm audit --omit=dev` reports 0 vulnerabilities. Patched versions of the transitive `uuid` (via Sequelize) and `tar` (via sqlite3's installer) are pinned with `overrides` in `package.json`. Remaining moderate advisories are in dev-only tooling (c8 → glob/minimatch) and are not shipped. |
 
 Planned for M3: login rate limiting, `helmet` defaults, CSP for the SPA.
 
