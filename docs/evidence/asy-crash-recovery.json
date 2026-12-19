@@ -1,0 +1,209 @@
+{
+  "environment": {
+    "node": "v22.23.5",
+    "cpus": 2,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "memoryGb": 7.8,
+    "platform": "linux"
+  },
+  "rowsPerFile": 100000,
+  "leaseMs": 3000,
+  "steps": [
+    {
+      "name": "1. five concurrent uploads accepted without waiting for processing",
+      "uploads": [
+        {
+          "status": 202,
+          "ms": 298,
+          "importId": 1,
+          "jobStatus": "queued",
+          "owner": "ana"
+        },
+        {
+          "status": 202,
+          "ms": 373,
+          "importId": 2,
+          "jobStatus": "queued",
+          "owner": "ana"
+        },
+        {
+          "status": 202,
+          "ms": 413,
+          "importId": 4,
+          "jobStatus": "queued",
+          "owner": "ana"
+        },
+        {
+          "status": 202,
+          "ms": 409,
+          "importId": 3,
+          "jobStatus": "queued",
+          "owner": "ben"
+        },
+        {
+          "status": 202,
+          "ms": 417,
+          "importId": 5,
+          "jobStatus": "queued",
+          "owner": "ben"
+        }
+      ]
+    },
+    {
+      "name": "2. re-uploading the same file is deduplicated",
+      "status": 200,
+      "body": {
+        "duplicate": true
+      }
+    },
+    {
+      "name": "3. worker A killed with SIGKILL mid-processing",
+      "totalProcessedRows": 120000,
+      "jobs": [
+        {
+          "id": 1,
+          "importId": 1,
+          "status": "running",
+          "attempts": 1,
+          "processedRows": 60000,
+          "validRows": 58764,
+          "invalidRows": 1236,
+          "leaseOwner": "worker-1712-8257c52c"
+        },
+        {
+          "id": 2,
+          "importId": 2,
+          "status": "running",
+          "attempts": 1,
+          "processedRows": 60000,
+          "validRows": 58795,
+          "invalidRows": 1205,
+          "leaseOwner": "worker-1712-8257c52c"
+        },
+        {
+          "id": 3,
+          "importId": 3,
+          "status": "queued",
+          "attempts": 0,
+          "processedRows": 0,
+          "validRows": 0,
+          "invalidRows": 0,
+          "leaseOwner": null
+        },
+        {
+          "id": 4,
+          "importId": 4,
+          "status": "queued",
+          "attempts": 0,
+          "processedRows": 0,
+          "validRows": 0,
+          "invalidRows": 0,
+          "leaseOwner": null
+        },
+        {
+          "id": 5,
+          "importId": 5,
+          "status": "queued",
+          "attempts": 0,
+          "processedRows": 0,
+          "validRows": 0,
+          "invalidRows": 0,
+          "leaseOwner": null
+        }
+      ]
+    },
+    {
+      "name": "4. API after the crash: interrupted jobs are not shown as completed",
+      "statuses": [
+        {
+          "id": 4,
+          "status": "queued",
+          "progress": 0
+        },
+        {
+          "id": 2,
+          "status": "running",
+          "progress": 0.6
+        },
+        {
+          "id": 1,
+          "status": "running",
+          "progress": 0.6
+        }
+      ],
+      "visibleReportRows": 0
+    },
+    {
+      "name": "5. worker B recovered every job after lease expiry",
+      "recoverySeconds": 34.8,
+      "summaryRequestLatencyMsDuringProcessing": {
+        "p50": 55.3,
+        "p95": 256.3,
+        "samples": 115
+      },
+      "integrity": [
+        {
+          "importId": 1,
+          "status": "completed",
+          "attempts": 2,
+          "totalRows": 100000,
+          "validRows": 97927,
+          "invalidRows": 2073,
+          "storedRows": 97927,
+          "distinctRowNumbers": 97927,
+          "rowsWithErrors": 2073
+        },
+        {
+          "importId": 2,
+          "status": "completed",
+          "attempts": 2,
+          "totalRows": 100000,
+          "validRows": 97972,
+          "invalidRows": 2028,
+          "storedRows": 97972,
+          "distinctRowNumbers": 97972,
+          "rowsWithErrors": 2028
+        },
+        {
+          "importId": 3,
+          "status": "completed",
+          "attempts": 1,
+          "totalRows": 100000,
+          "validRows": 97931,
+          "invalidRows": 2069,
+          "storedRows": 97931,
+          "distinctRowNumbers": 97931,
+          "rowsWithErrors": 2069
+        },
+        {
+          "importId": 4,
+          "status": "completed",
+          "attempts": 1,
+          "totalRows": 100000,
+          "validRows": 97991,
+          "invalidRows": 2009,
+          "storedRows": 97991,
+          "distinctRowNumbers": 97991,
+          "rowsWithErrors": 2009
+        },
+        {
+          "importId": 5,
+          "status": "completed",
+          "attempts": 1,
+          "totalRows": 100000,
+          "validRows": 98034,
+          "invalidRows": 1966,
+          "storedRows": 98034,
+          "distinctRowNumbers": 98034,
+          "rowsWithErrors": 1966
+        }
+      ],
+      "reclaimedJobs": [
+        1,
+        2
+      ],
+      "verdict": "PASS: no lost rows, no duplicated rows, counters consistent"
+    }
+  ],
+  "verdict": "PASS"
+}
