@@ -1,0 +1,317 @@
+{
+  "environment": {
+    "node": "v22.23.5",
+    "cpus": 2,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "memoryGb": 7.8,
+    "platform": "linux",
+    "sqlite": "sqlite3 (node), WAL"
+  },
+  "dataset": {
+    "totalRowsWhenMeasured": 145000,
+    "mainUserRows": 100000,
+    "otherUserRows": 45000,
+    "seedSeconds": 2,
+    "indexBuildSeconds": 0.61
+  },
+  "runsPerQuery": 15,
+  "ingest": {
+    "withoutReportingIndexes": {
+      "rows": 20000,
+      "seconds": 0.3,
+      "rowsPerSecond": 66605
+    },
+    "withFinalIndexes": {
+      "rows": 20000,
+      "seconds": 1.22,
+      "rowsPerSecond": 16408
+    }
+  },
+  "finalIndexes": [
+    {
+      "name": "sales_records_owner_date",
+      "purpose": "records keyset pages for one owner, ordered by (saleDate, id)"
+    },
+    {
+      "name": "sales_records_owner_region_date",
+      "purpose": "records filtered by region and date range"
+    },
+    {
+      "name": "sales_records_owner_date_agg",
+      "purpose": "covering index: per-owner aggregates by month/region/category over a date range"
+    },
+    {
+      "name": "sales_records_owner_category_agg",
+      "purpose": "covering index: per-owner aggregates filtered by category"
+    },
+    {
+      "name": "sales_records_date_agg",
+      "purpose": "covering index: admin (all owners) pages and aggregates by date range"
+    },
+    {
+      "name": "jobs_status_lease",
+      "purpose": "worker claim query"
+    },
+    {
+      "name": "imports_owner_created",
+      "purpose": "import history list per owner"
+    }
+  ],
+  "results": [
+    {
+      "name": "Q1 records: newest page for one user",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 14.54,
+        "p95Ms": 15.35,
+        "rows": 51
+      },
+      "naive": {
+        "plan": [
+          "SEARCH r USING INDEX naive_owner_date (ownerId=?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.35,
+        "p95Ms": 0.41,
+        "rows": 51
+      },
+      "final": {
+        "plan": [
+          "SEARCH r USING INDEX sales_records_owner_date (ownerId=?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.31,
+        "p95Ms": 0.65,
+        "rows": 51
+      },
+      "speedupNaive": 41.5,
+      "speedupFinal": 46.9,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q2 records: region + 3-month range",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 9.11,
+        "p95Ms": 9.62,
+        "rows": 51
+      },
+      "naive": {
+        "plan": [
+          "SEARCH r USING INDEX naive_owner_region_date (ownerId=? AND region=? AND saleDate>? AND saleDate<?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.4,
+        "p95Ms": 0.46,
+        "rows": 51
+      },
+      "final": {
+        "plan": [
+          "SEARCH r USING INDEX sales_records_owner_region_date (ownerId=? AND region=? AND saleDate>? AND saleDate<?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.31,
+        "p95Ms": 0.4,
+        "rows": 51
+      },
+      "speedupNaive": 22.8,
+      "speedupFinal": 29.4,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q3 records: deep page via keyset cursor (row ~50%)",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 13.47,
+        "p95Ms": 14.27,
+        "rows": 51
+      },
+      "naive": {
+        "plan": [
+          "SEARCH r USING INDEX naive_owner_date (ownerId=? AND saleDate>?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.39,
+        "p95Ms": 0.51,
+        "rows": 51
+      },
+      "final": {
+        "plan": [
+          "SEARCH r USING INDEX sales_records_owner_date (ownerId=? AND saleDate>?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 0.33,
+        "p95Ms": 0.39,
+        "rows": 51
+      },
+      "speedupNaive": 34.5,
+      "speedupFinal": 40.8,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q4 records: same deep page via OFFSET (rejected alternative)",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 64.76,
+        "p95Ms": 65.77,
+        "rows": 50
+      },
+      "naive": {
+        "plan": [
+          "SEARCH r USING INDEX naive_owner_date (ownerId=?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 48.55,
+        "p95Ms": 49.39,
+        "rows": 50
+      },
+      "final": {
+        "plan": [
+          "SEARCH r USING INDEX sales_records_owner_date (ownerId=?)",
+          "BLOOM FILTER ON j (importId=?)",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)"
+        ],
+        "medianMs": 35.08,
+        "p95Ms": 37.67,
+        "rows": 50
+      },
+      "speedupNaive": 1.3,
+      "speedupFinal": 1.8,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q5 summary: revenue by month, one user, 1 year",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 27.94,
+        "p95Ms": 28.86,
+        "rows": 12
+      },
+      "naive": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING INDEX naive_owner_date (ownerId=? AND saleDate>? AND saleDate<?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 127.55,
+        "p95Ms": 147.97,
+        "rows": 12
+      },
+      "final": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING COVERING INDEX sales_records_owner_date_agg (ownerId=? AND saleDate>? AND saleDate<?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 17.99,
+        "p95Ms": 19.1,
+        "rows": 12
+      },
+      "speedupNaive": 0.2,
+      "speedupFinal": 1.6,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q6 summary: revenue by region, one category",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR GROUP BY",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 10.89,
+        "p95Ms": 11.12,
+        "rows": 6
+      },
+      "naive": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING INDEX naive_owner_category_date (ownerId=? AND category=?)",
+          "USE TEMP B-TREE FOR GROUP BY",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 32.5,
+        "p95Ms": 32.72,
+        "rows": 6
+      },
+      "final": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING COVERING INDEX sales_records_owner_category_agg (ownerId=? AND category=?)",
+          "USE TEMP B-TREE FOR GROUP BY",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "medianMs": 4.25,
+        "p95Ms": 4.68,
+        "rows": 6
+      },
+      "speedupNaive": 0.3,
+      "speedupFinal": 2.6,
+      "sameRowCount": true
+    },
+    {
+      "name": "Q7 summary (admin): by category, all owners, 1 month",
+      "none": {
+        "plan": [
+          "SCAN r",
+          "SEARCH j USING INDEX sqlite_autoindex_jobs_1 (importId=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 9.32,
+        "p95Ms": 9.4,
+        "rows": 8
+      },
+      "naive": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING INDEX naive_date (saleDate>? AND saleDate<?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 16.82,
+        "p95Ms": 20.97,
+        "rows": 8
+      },
+      "final": {
+        "plan": [
+          "SCAN j",
+          "SEARCH r USING COVERING INDEX sales_records_date_agg (saleDate>? AND saleDate<?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "medianMs": 2.19,
+        "p95Ms": 2.69,
+        "rows": 8
+      },
+      "speedupNaive": 0.6,
+      "speedupFinal": 4.3,
+      "sameRowCount": true
+    }
+  ]
+}
